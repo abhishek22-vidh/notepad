@@ -1,0 +1,197 @@
+cd frontend\streamlit
+streamlit run app.py
+cd C:\Users\Administrator\essay-analyzer
+env\Scripts\activate
+cd frontend\streamlit
+streamlit run app.py
+
+http://127.0.0.1:8000/docs  backend running browser
+
+
+
+# backend/utils/language.py
+"""
+Language detection + readability helpers.
+"""
+from langdetect import detect
+import textstat
+
+def detect_language(text: str) -> str:
+    try:
+        lang = detect(text)
+        return lang
+    except Exception:
+        return "en"
+
+def estimate_readability(text: str) -> dict:
+    """
+    Returns common readability metrics where available.
+    For non-English languages some metrics may be approximate.
+    """
+    try:
+        return {
+            "flesch_reading_ease": round(textstat.flesch_reading_ease(text), 2),
+            "smog_index": round(textstat.smog_index(text), 2),
+            "avg_words_per_sentence": round(textstat.avg_sentence_length(text), 2),
+            "word_count": len(text.split())
+        }
+    except Exception:
+        # Fallback simplified metrics
+        words = [w for w in text.split() if w.strip()]
+        sentences = [s for s in text.split('.') if s.strip()]
+        return {
+            "flesch_reading_ease": 0.0,
+            "smog_index": 0.0,
+            "avg_words_per_sentence": round(len(words) / max(1, len(sentences)), 2),
+            "word_count": len(words)
+        }
+
+
+
+
+# backend/utils/check_grammar.py
+"""
+Lightweight grammar checker wrapper.
+Uses language-tool-python public API (no local Java required).
+"""
+from typing import List, Dict
+import language_tool_python
+
+# Cache one LanguageToolPublicAPI instance for English by default
+_LT = language_tool_python.LanguageToolPublicAPI("en-US")
+
+def analyze_grammar(text: str, lang_code: str = "en-US") -> Dict:
+    """
+    Returns dict:
+        {
+          "language": lang_code,
+          "accuracy": float,          # percent
+          "issues": [ {message, context, replacements}, ... ],
+          "corrected": "..."
+        }
+    """
+    try:
+        # use public api instance for requested language if available
+        tool = _LT if lang_code.startswith("en") else language_tool_python.LanguageToolPublicAPI(lang_code)
+        matches = tool.check(text)
+        issues = []
+        for m in matches:
+            issues.append({
+                "message": m.message,
+                "context": m.context,
+                "replacements": m.replacements[:5] if m.replacements else []
+            })
+        total_words = len(text.split())
+        total_errors = len(matches)
+        accuracy = 100.0 if total_words == 0 else max(0.0, ((total_words - total_errors) / total_words) * 100.0)
+        corrected = tool.correct(text)
+        return {
+            "language": lang_code,
+            "accuracy": round(accuracy, 2),
+            "issues": issues,
+            "corrected": corrected
+        }
+    except Exception as e:
+        return {"language": lang_code, "accuracy": 0.0, "issues": [], "corrected": text, "error": str(e)}
+
+
+
+
+
+
+# backend/analyzer/analyzer.py
+"""
+Core essay analysis (scoring + sentiment + plagiarism stub).
+This is intentionally lightweight and deterministic for testing.
+Replace the placeholders with your trained model & corpus when ready.
+"""
+from textblob import TextBlob
+import hashlib
+from typing import Dict
+
+def analyze_essay(text: str) -> Dict:
+    # basic word-count-based raw score (0-100)
+    words = [w for w in text.split() if w.strip()]
+    word_count = len(words)
+    # simple heuristic: longer essays get higher base score, within limits
+    base = min(80, max(10, int(word_count / 2)))  # 10..80
+    # sentiment
+    try:
+        tb = TextBlob(text)
+        polarity = round(tb.sentiment.polarity, 3)
+        subjectivity = round(tb.sentiment.subjectivity, 3)
+    except Exception:
+        polarity = 0.0
+        subjectivity = 0.0
+
+    # fake plagiarism similarity (placeholder) — replace with embedding check
+    text_hash = hashlib.md5(text.encode("utf-8")).hexdigest()
+    similarity_pct = float((len(text) % 50) + 10)  # deterministic pseudo-value
+
+    # final predicted score 1..10 (map base + sentiment)
+    score_1_10 = round(min(10.0, max(1.0, (base / 10.0) + (1 - abs(polarity)) )), 2)
+
+    return {
+        "word_count": word_count,
+        "raw_base": base,
+        "sentiment": {"polarity": polarity, "subjectivity": subjectivity},
+        "plagiarism": {"similarity_pct": similarity_pct, "example_hash": text_hash},
+        "predicted_score_1_10": score_1_10
+    }
+
+
+
+# backend/routes/essay_routes.py
+from fastapi import APIRouter
+from pydantic import BaseModel
+
+from utils.language import detect_language, estimate_readability
+from utils.check_grammar import analyze_grammar
+from analyzer.analyzer import analyze_essay
+
+router = APIRouter(tags=["essay"])
+
+class EssayRequest(BaseModel):
+    text: str
+
+@router.post("/analyze")
+def analyze_text(req: EssayRequest):
+    text = req.text or ""
+    # 1. detect language
+    lang = detect_language(text)
+    # 2. grammar
+    grammar = analyze_grammar(text, lang_code=lang if lang else "en-US")
+    # 3. readability
+    readability = estimate_readability(text)
+    # 4. core analysis (score, sentiment, plagiarism stub)
+    core = analyze_essay(text)
+
+    # Compose result
+    return {
+        "language": lang,
+        "grammar": grammar,
+        "readability": readability,
+        "core_analysis": core
+    }
+
+# backend/main.py
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from routes.essay_routes import router as essay_router
+
+app = FastAPI(title="Essay Analyzer", version="1.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(essay_router, prefix="/api")
+
+@app.get("/")
+def root():
+    return {"status": "ok", "message": "Essay Analyzer backend running"}
+

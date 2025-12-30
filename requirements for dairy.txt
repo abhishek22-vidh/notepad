@@ -1,0 +1,35 @@
+Features of dairy products app named Dairify:
+
+navigations are home,categories ,offers,cart,login,about us
+1. Search bar with full functionality as when product is searched, the product should be shown to customer or else it should display no such products found.
+2. Order now button with full functionality 
+3. Exciting offers with discounts and off
+4. Smart cart suggestions like frequently bought together displayed in products page
+5. Location access
+6. Live delivery tracking through whatsapp (essential)
+7. Payment options such as cash on delivery and razorpay (essential)
+8. Out of stock and notify me 
+9. Quick customer support through full functionality chatbot which can guide customers throughout the website and about products
+10. Rewards in the form of coins when certain products purchased give rewards in the form of coins and they can claim them later
+11. Reorder previous button with full functionality 
+12. Show in animated and cartoonic form how app works 
+13. Mention the categories navigation on top clicking on whichthe different categories of products like all, chef's pick, farm special, desserts, kid's special, nutrition essentials
+14. Auto ordering option with full functionality 
+15. Attractive pickup lines for products to attract customers 
+16. Subscription option with various subscription options and grab now option with full functionality which should navigate them for claiming the subscription 
+17. Combo offers for attracting customers
+18. Feedback navigation through five star ⭐ ratings and comments with leave your comments message box which will send all the comments to the owner email and displaying thank you for your review message 
+19. Pincode access option which can enable customers to enter their pincode and check for product availability 
+20. Social media outreach for marketing purposes 
+21. Create a form for milkmen to collaborate with us through join with us? Fill out the details in the form to join with us and take all the essential details from milkmen and send it to owner email
+22. Movement of different slides on home page like new arrivals, Dairify on ur door step now and all like professional shopping websites like frugivore, amazon, flipkart when the new deals launch
+23. Option of order cancellation within 5 minutes or 10 minutes of ordering
+24. Tagline for app 
+25. Fancy badges for products 
+26. Blog section for products information 
+27. Why choose us page
+28. Product cards like chef's pick, farm special, nutrition essentials, just arrived, kid's special and all
+29. Midnight delivery option 
+30. Gifting option through hampers
+31. Adopt a cow program (essential)
+32. Mini recipe cards

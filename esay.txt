@@ -1,0 +1,176 @@
+pip install streamlit joblib numpy textstat textblob scikit-learn sentence-transformers gingerit
+
+pip install git+https://github.com/pythainlp/GingerIt.git
+
+
+
+
+# app.py
+import streamlit as st
+import joblib
+import numpy as np
+import textstat
+from sklearn.metrics.pairwise import cosine_similarity
+from sklearn.feature_extraction.text import TfidfVectorizer
+from textblob import TextBlob
+import pandas as pd
+
+# ---------------------------------------------------
+# Load Model + Vectorizer
+# ---------------------------------------------------
+model = joblib.load("models/essay_grader_model.pkl")
+tfidf = joblib.load("models/tfidf_vectorizer.pkl")
+
+# ---------------------------------------------------
+# Fake plagiarism dataset (replace with your own)
+# ---------------------------------------------------
+sample_sources = [
+    "Education is important because it helps individuals gain knowledge and skills.",
+    "The environment is affected by pollution caused by human activities.",
+    "Technology is rapidly transforming every aspect of human life.",
+    "Global warming is a major threat to the planet due to greenhouse gases."
+]
+
+source_titles = [
+    "Education Article - StudyHub",
+    "Pollution Report - EnviroWatch",
+    "Tech Evolution - TechTimes",
+    "Climate Change Paper - EarthOrg"
+]
+
+
+# ---------------------------------------------------
+# Predict Score (1–10 scaled)
+# ---------------------------------------------------
+def predict_score(essay_text):
+    essay_clean = essay_text.lower().strip()
+
+    X_tfidf = tfidf.transform([essay_clean]).toarray()
+    readability = np.array([[textstat.flesch_reading_ease(essay_clean)]])
+    X = np.hstack([X_tfidf, readability])
+
+    score = model.predict(X)[0]
+
+    raw_min, raw_max = 2, 12  
+    score_1_10 = 1 + (score - raw_min) * 9 / (raw_max - raw_min)
+    return round(score_1_10, 2)
+
+
+# ---------------------------------------------------
+# Simple Grammar Checker (no Java needed)
+# ---------------------------------------------------
+def get_grammar_issues(text):
+    blob = TextBlob(text)
+    sentences = blob.sentences
+    issues = []
+
+    for i, s in enumerate(sentences):
+        corrected = str(s.correct())
+        if corrected != str(s):
+            issues.append([i+1, str(s), corrected])
+
+    df = pd.DataFrame(issues, columns=["Sentence #", "Original", "Suggested Fix"])
+    return df
+
+
+# ---------------------------------------------------
+# Plagiarism Checker – Cosine Similarity
+# ---------------------------------------------------
+def check_plagiarism(user_text):
+    documents = [user_text] + sample_sources
+    vectorizer = TfidfVectorizer()
+    vectors = vectorizer.fit_transform(documents)
+    similarity_matrix = cosine_similarity(vectors[0:1], vectors[1:])
+
+    similarity_scores = similarity_matrix.flatten() * 100
+
+    results = pd.DataFrame({
+        "Source": source_titles,
+        "Similarity %": similarity_scores.astype(float)
+    }).sort_values("Similarity %", ascending=False)
+
+    top_score = float(results["Similarity %"].max())
+    return top_score, results
+
+
+# ---------------------------------------------------
+# Streamlit UI
+# ---------------------------------------------------
+st.set_page_config(page_title="Essay Grader Pro+", page_icon="📝", layout="wide")
+
+st.markdown("<h1 style='text-align:center;'>📝 Essay Grader Pro+</h1>", unsafe_allow_html=True)
+st.write("### A professional AI-powered essay analysis tool.")
+
+essay_input = st.text_area("✍️ Enter your essay below:", height=250)
+
+if st.button("Analyze Essay"):
+    if not essay_input.strip():
+        st.warning("Please enter an essay to analyze.")
+    else:
+        with st.spinner("Analyzing..."):
+
+            # Score
+            score = predict_score(essay_input)
+
+            # Readability
+            readability = textstat.flesch_reading_ease(essay_input)
+            complexity = textstat.text_standard(essay_input)
+
+            # Sentiment
+            sentiment = TextBlob(essay_input).sentiment.polarity
+
+            # Grammar
+            grammar_df = get_grammar_issues(essay_input)
+
+            # Plagiarism
+            plagiarism_percent, plagiarism_table = check_plagiarism(essay_input)
+
+        # ---------------------------------------------------
+        # 1. SCORE (SUCCESS BOX)
+        # ---------------------------------------------------
+        st.success(f"🎯 **Predicted Essay Score: {score}/10**")
+
+        # ---------------------------------------------------
+        # 2. FEEDBACK BOX
+        # ---------------------------------------------------
+        if score >= 8:
+            feedback = "Excellent work! Your essay is well-structured, clear, and strong."
+        elif score >= 5:
+            feedback = "Good essay, but some improvements in clarity and grammar are needed."
+        else:
+            feedback = "Your essay requires improvement. Work on grammar, structure, and simpler sentences."
+
+        st.info(f"📝 **Feedback:** {feedback}")
+
+        # ---------------------------------------------------
+        # 3. METRIC TILES
+        # ---------------------------------------------------
+        c1, c2, c3 = st.columns(3)
+        c1.metric("📖 Readability Score", f"{readability:.2f}")
+        c2.metric("📘 Complexity Level", complexity)
+        c3.metric("😊 Sentiment", f"{sentiment:.2f}")
+
+        # ---------------------------------------------------
+        # 4. PLAGIARISM
+        # ---------------------------------------------------
+        st.subheader("🔍 Plagiarism Check")
+        st.warning(f"Similarity Detected: **{plagiarism_percent:.2f}%**")
+        st.dataframe(plagiarism_table)
+
+        # ---------------------------------------------------
+        # 5. GRAMMAR ISSUES
+        # ---------------------------------------------------
+        st.subheader("✒️ Grammar Issues")
+        if grammar_df.empty:
+            st.success("No major grammar issues found!")
+        else:
+            st.dataframe(grammar_df)
+
+        st.markdown("---")
+        st.markdown("<p style='text-align:center; color:gray;'>© 2025 Essay Grader Pro+</p>", unsafe_allow_html=True)
+
+
+
+
+pip install streamlit joblib numpy pandas textstat langdetect language-tool-python sentence-transformers scikit-learn textblob nltk
+python -m nltk.downloader punkt
